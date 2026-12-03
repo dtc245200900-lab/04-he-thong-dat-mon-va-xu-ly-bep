@@ -9,7 +9,7 @@ public class Order
 
     public decimal TotalAmount { get; set; }
 
-    // Pending, Preparing, Ready, Completed, Cancelled
+    // Pending, Preparing, Ready, Cancelled
     public string Status { get; set; } = "Pending";
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -1,6 +1,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using OrderApi.Models;
+using OrderEntity = OrderApi.Models.Order;
 
 namespace OrderApi.Data;
 
@@ -11,15 +12,17 @@ public class AppDbContext : DbContext
     {
     }
 
-    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderEntity> Orders => Set<OrderEntity>();
 
     public DbSet<OrderDetail> OrderDetails => Set<OrderDetail>();
+
+    public DbSet<OrderOutboxMessage> OutboxMessages => Set<OrderOutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Order>(entity =>
+        modelBuilder.Entity<OrderEntity>(entity =>
         {
             entity.HasKey(o => o.Id);
 
@@ -32,7 +35,8 @@ public class AppDbContext : DbContext
 
             entity.Property(o => o.Status)
                 .IsRequired()
-                .HasMaxLength(30);
+                .HasMaxLength(30)
+                .IsConcurrencyToken();
 
             entity.HasMany(o => o.OrderDetails)
                 .WithOne(d => d.Order)
@@ -53,6 +57,30 @@ public class AppDbContext : DbContext
 
             entity.Property(d => d.LineTotal)
                 .HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<OrderOutboxMessage>(entity =>
+        {
+            entity.HasKey(message => message.Id);
+
+            entity.HasIndex(message => new
+            {
+                message.SourceService,
+                message.PublishedAt,
+                message.Id
+            });
+
+            entity.HasIndex(message => message.MessageId).IsUnique();
+
+            entity.Property(message => message.SourceService)
+                .IsRequired()
+                .HasMaxLength(80);
+
+            entity.Property(message => message.EventName)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(message => message.Payload).IsRequired();
         });
     }
 }
