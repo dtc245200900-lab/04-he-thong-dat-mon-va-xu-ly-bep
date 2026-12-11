@@ -4,6 +4,7 @@
     <Project Path="src/Order.Messaging/Order.Messaging.csproj" />
     <Project Path="src/OrderApi/OrderApi.csproj" />
     <Project Path="src/OrderClient/OrderClient.csproj" />
+    <Project Path="src/OrderGraphqlClient/OrderGraphqlClient.csproj" />
     <Project Path="src/KitchenWorker/KitchenWorker.csproj" />
     <Project Path="src/NotificationService/NotificationService.csproj" />
   </Folder>

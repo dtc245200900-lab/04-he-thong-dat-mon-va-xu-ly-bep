@@ -69,6 +69,16 @@ dotnet run --project src/OrderClient -- http://localhost:5258 http://localhost:5
 
 API tự áp dụng EF migrations khi khởi động. Mặc định SQLite nằm ở `src/OrderApi/restaurant.db`; đặt biến môi trường `ORDER_DB_PATH` để chọn vị trí khác. RabbitMQ dùng `localhost:5672`; trang quản trị local là `http://localhost:15672` với tài khoản `orderapp` / `orderapp-dev-password`.
 
+## Giao diện web
+
+Sau khi khởi động RabbitMQ, OrderApi, KitchenWorker và NotificationService, mở http://localhost:5258 trong trình duyệt. Trang được phục vụ trực tiếp bởi OrderApi.
+
+- Đặt món: tìm/lọc món, chỉnh số lượng trong giỏ, gửi đơn, theo dõi trạng thái và hủy đơn khi còn Pending hoặc Preparing.
+- Bảng bếp: xem đơn theo bốn trạng thái; dữ liệu lấy bằng GraphQL, cập nhật trạng thái nhận qua SignalR.
+- Đơn mới được làm mới định kỳ; trạng thái của đơn đang theo dõi được đẩy trực tiếp qua SignalR.
+
+Trình duyệt tải SignalR JavaScript client từ jsDelivr. Nếu không tải được thư viện hoặc NotificationService chưa chạy, trang vẫn dùng REST và đồng bộ trạng thái dự phòng.
+
 ## API
 
 - `GET /menu`, `GET /menu/{id}`
@@ -77,12 +87,56 @@ API tự áp dụng EF migrations khi khởi động. Mặc định SQLite nằm
 - `GET /orders/{id}`
 - `PUT /orders/{id}/status`
 - `POST /orders/{id}/cancel`
-- `GET /health`
+- `GET /health`, `GET /api/info`
 
 SignalR hub: `http://localhost:5270/hubs/orders`. Client gọi `WatchOrder(orderId)` để nhận `OrderStatusChanged` cho đơn đó.
+## GraphQL (Chương 4)
 
-## Đối chiếu ba chương mẫu
+OrderApi cung cấp GraphQL tại `POST http://localhost:5258/graphql`, dùng cùng dữ liệu SQLite với REST. REST vẫn dùng để tạo/hủy/cập nhật đơn; GraphQL bổ sung cách truy vấn linh hoạt theo các trường màn hình cần.
+
+Các query root hiện có: `menu`, `orders` và `orderById(id: Int!)`.
+
+Ví dụ lấy thực đơn gọn:
+
+```graphql
+query CompactMenu {
+  menu {
+    id
+    name
+    price
+  }
+}
+```
+
+Ví dụ bảng điều khiển bếp:
+
+```graphql
+query KitchenDashboard {
+  orders {
+    id
+    customerName
+    status
+    totalAmount
+    items {
+      menuItemName
+      quantity
+      lineTotal
+    }
+  }
+}
+```
+
+Chạy máy khách mẫu sau khi OrderApi đang chạy:
+
+```powershell
+dotnet run --project src/OrderGraphqlClient -- http://localhost:5258
+```
+
+Máy khách gửi hai truy vấn tới cùng `/graphql`; phản hồi chỉ chứa các trường được chọn. Trường không có trong schema sẽ bị GraphQL từ chối với lỗi validation.
+
+## Đối chiếu bốn chương mẫu
 
 - **Chương 1:** tách máy khách–máy chủ, REST request–response và trao đổi sự kiện bất đồng bộ qua RabbitMQ.
 - **Chương 2:** tài nguyên REST, route/query/body, DTO riêng, kiểm tra dữ liệu và mã phản hồi HTTP.
 - **Chương 3:** client kết nối SignalR, theo dõi theo mã đơn, tự kết nối lại và nhận sự kiện trạng thái do server đẩy.
+- **Chương 4:** bổ sung GraphQL cho truy vấn thực đơn và đơn hàng; client chọn trường theo từng màn hình, REST tiếp tục xử lý các thao tác thay đổi trạng thái.

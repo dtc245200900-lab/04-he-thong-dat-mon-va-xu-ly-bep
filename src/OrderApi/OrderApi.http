@@ -1,11 +1,11 @@
 @OrderApi_HostAddress = http://localhost:5258
 
-GET {{OrderApi_HostAddress}}/
+GET {{OrderApi_HostAddress}}/health
 Accept: application/json
 
 ###
 
-GET {{OrderApi_HostAddress}}/menu
+GET {{OrderApi_HostAddress}}/healthmenu
 Accept: application/json
 
 ###
@@ -23,17 +23,17 @@ Content-Type: application/json
 
 ###
 
-GET {{OrderApi_HostAddress}}/orders
+GET {{OrderApi_HostAddress}}/healthorders
 Accept: application/json
 
 ###
 
-GET {{OrderApi_HostAddress}}/orders/1
+GET {{OrderApi_HostAddress}}/healthorders/1
 Accept: application/json
 
 ###
 
-GET {{OrderApi_HostAddress}}/orders?status=Preparing
+GET {{OrderApi_HostAddress}}/healthorders?status=Preparing
 Accept: application/json
 
 ###
