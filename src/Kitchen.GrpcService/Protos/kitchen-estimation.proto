@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+option csharp_namespace = "RestaurantOrdering.Kitchen.Grpc";
+package restaurant.kitchen.v1;
+
+service KitchenEstimator {
+  rpc EstimatePreparation (EstimatePreparationRequest) returns (EstimatePreparationReply);
+}
+
+message EstimatePreparationRequest {
+  repeated OrderLine items = 1;
+}
+
+message OrderLine {
+  string category = 1;
+  int32 quantity = 2;
+}
+
+message EstimatePreparationReply {
+  int32 estimated_preparation_minutes = 1;
+  string kitchen_note = 2;
+  string kitchen_service = 3;
+}

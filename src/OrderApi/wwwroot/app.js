@@ -3,9 +3,54 @@
   const state = { menu:[], category:"Tất cả", search:"", cart:new Map(), order:null, orders:[], hub:null, watched:new Set(), loading:false, retry:null };
   const $ = function (id) { return document.getElementById(id); };
   const money = new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0});
-  const categoryNames = {"Mon nuoc":"Món nước","Com":"Cơm","Mon xao":"Món xào","Mon an them":"Món ăn thêm","Do uong":"Đồ uống"};
-  const icons = {"Tất cả":"✦","Mon nuoc":"🍜","Com":"🍚","Mon xao":"🥘","Mon an them":"🥢","Do uong":"🧋"};
+  const categoryNames = {"Mon nuoc":"Món nước","Com":"Cơm","Mon xao":"Món xào","Mon an them":"Món ăn thêm","Do uong":"Đồ uống","Banh mi":"Bánh mì"};
+  const icons = {"Tất cả":"✦","Mon nuoc":"🍜","Com":"🍚","Mon xao":"🥘","Mon an them":"🥢","Do uong":"🧋","Banh mi":"🥖"};
   const tones = {"Mon nuoc":"#e9efdf","Com":"#f4e9d8","Mon xao":"#e9eadd","Mon an them":"#f4e5dc","Do uong":"#e1ece9"};
+  const menuPresentation = {
+    1:{name:"Phở bò",description:"Thịt bò mềm, bánh phở và nước dùng hầm xương.",image:"01-pho-bo.jpg"},
+    2:{name:"Phở gà",description:"Thịt gà xé, bánh phở và nước dùng thanh nhẹ.",image:"02-pho-ga.jpg"},
+    3:{name:"Bún bò Huế",description:"Bún sợi lớn, bò mềm và nước dùng đậm vị sả.",image:"03-bun-bo-hue.jpg"},
+    4:{name:"Bún riêu cua",description:"Riêu cua, cà chua và đậu hũ trong nước dùng.",image:"04-bun-rieu.jpg"},
+    5:{name:"Mì Quảng",description:"Mì vàng, tôm thịt, rau thơm và bánh tráng.",image:"05-mi-quang.jpg"},
+    6:{name:"Hủ tiếu Nam Vang",description:"Hủ tiếu tôm thịt, trứng cút và nước dùng trong.",image:"06-hu-tieu.jpg"},
+    7:{name:"Cơm tấm sườn",description:"Sườn nướng, cơm tấm, trứng ốp la và đồ chua.",image:"07-com-tam.jpg"},
+    8:{name:"Cơm gà xối mỡ",description:"Gà chiên giòn ăn cùng cơm nóng và dưa leo.",image:"08-com-ga.jpg"},
+    9:{name:"Cơm rang dưa bò",description:"Cơm rang tơi, thịt bò và dưa cải chua.",image:"09-com-rang-dua-bo.jpg"},
+    10:{name:"Cơm chiên hải sản",description:"Cơm chiên nóng với tôm, mực và trứng.",image:"10-com-chien-hai-san.jpg"},
+    11:{name:"Cơm thịt kho",description:"Thịt kho trứng mềm, ăn cùng cơm trắng.",image:"11-com-thit-kho.jpg"},
+    12:{name:"Cơm bò lúc lắc",description:"Bò áp chảo, rau củ và cơm nóng.",image:"12-com-bo-luc-lac.jpg"},
+    13:{name:"Mì xào bò",description:"Mì xào bò mềm cùng cải xanh và hành lá.",image:"13-mi-xao-bo.jpg"},
+    14:{name:"Mì xào hải sản",description:"Mì trứng xào tôm mực và rau xanh.",image:"14-mi-xao-hai-san.jpg"},
+    15:{name:"Miến xào cua",description:"Miến trong xào cùng thịt cua và hành lá.",image:"15-mien-xao-cua.jpg"},
+    16:{name:"Nui xào bò",description:"Nui xào bò, trứng và cà chua.",image:"16-nui-xao-bo.jpg"},
+    17:{name:"Rau muống xào tỏi",description:"Rau muống xanh giòn, xào thơm tỏi.",image:"17-rau-muong.jpg"},
+    18:{name:"Bò xào lúc lắc",description:"Bò xào hành tây, ớt chuông và tiêu.",image:"18-bo-xao-luc-lac.jpg"},
+    19:{name:"Chả giò",description:"Cuốn vàng giòn, dùng kèm rau và nước chấm.",image:"19-cha-gio.jpg"},
+    20:{name:"Gỏi cuốn",description:"Tôm thịt, bún và rau cuốn bánh tráng.",image:"20-goi-cuon.jpg"},
+    21:{name:"Cánh gà chiên nước mắm",description:"Cánh gà chiên giòn áo sốt nước mắm.",image:"21-canh-ga.jpg"},
+    22:{name:"Khoai tây chiên",description:"Khoai tây vàng giòn, dùng kèm tương.",image:"22-khoai-tay.jpg"},
+    23:{name:"Trứng chiên",description:"Trứng gà chiên vàng, thơm hành lá.",image:"23-trung-chien.jpg"},
+    24:{name:"Đậu hũ chiên",description:"Đậu hũ chiên vàng, ngoài giòn trong mềm.",image:"24-dau-hu.jpg"},
+    25:{name:"Coca-Cola",description:"Nước ngọt ướp lạnh, dùng kèm đá.",image:"25-coca-cola.jpg"},
+    26:{name:"Trà đào",description:"Trà đào mát lạnh với lát đào.",image:"26-tra-dao.jpg"},
+    27:{name:"Trà chanh",description:"Trà chanh tươi mát, dùng kèm đá.",image:"27-tra-chanh.jpg"},
+    28:{name:"Cà phê sữa",description:"Cà phê đậm vị pha cùng sữa, dùng với đá.",image:"28-ca-phe-sua.jpg"},
+    29:{name:"Nước cam",description:"Nước cam ép tươi, uống mát lạnh.",image:"29-nuoc-cam.jpg"},
+    30:{name:"Nước suối",description:"Nước uống đóng chai, dùng lạnh.",image:"30-nuoc-suoi.jpg"},
+    31:{name:"Bánh mì thịt nướng",description:"Bánh mì giòn kẹp thịt nướng và rau thơm.",image:"31-banh-mi.jpg"}
+  };
+  function searchable(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLocaleLowerCase("vi");}
+  function presentationFor(item){
+    if(item&&menuPresentation[item.id])return menuPresentation[item.id];
+    const raw=String(item&&(item.menuItemName||item.name)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLocaleLowerCase("vi");
+    for(const id of Object.keys(menuPresentation)){
+      const view=menuPresentation[id],original=(state.menu.find(function(x){return Number(x.id)===Number(id);})||{}).name||"";
+      const normalized=String(original).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLocaleLowerCase("vi");
+      if(raw&&raw===normalized)return view;
+    }
+    return {name:String(item&&(item.menuItemName||item.name)||"Món ăn"),description:String(item&&item.description||""),image:""};
+  }
+  function foodImage(view){return view.image?"/images/foods/"+view.image:"/images/foods/01-pho-bo.jpg";}
   const statusNames = {Pending:"Đã nhận đơn",Preparing:"Bếp đang chuẩn bị",Ready:"Sẵn sàng",Cancelled:"Đã hủy"};
 
   function esc(value) {
@@ -31,35 +76,65 @@
     const text=await response.text();
     let data=null;
     if(text){try{data=JSON.parse(text);}catch(_){}}
-    if(!response.ok) throw new Error((data&&data.message)||("Máy chủ trả mã "+response.status+"."));
+    if(!response.ok){
+      const error=new Error((data&&data.message)||("Máy chủ trả mã "+response.status+"."));
+      error.status=response.status;
+      error.code=data&&data.code?data.code:null;
+      throw error;
+    }
     return data;
   }
-  async function gql(query) {
+  function errorText(error){
+    const labels=[];
+    if(error&&error.status)labels.push("HTTP "+error.status);
+    if(error&&error.code)labels.push(error.code);
+    return (labels.length?labels.join(" · ")+": ":"")+(error&&error.message?error.message:"Đã xảy ra lỗi.");
+  }  async function gql(query) {
     const response=await fetch("/graphql",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:query})});
     const data=await response.json();
     if(!response.ok||(data.errors&&data.errors.length)) throw new Error(data.errors&&data.errors.length?data.errors.map(function(e){return e.message;}).join("; "):"Không tải được dữ liệu.");
     return data.data;
   }
   function categoryName(value){return categoryNames[value]||value||"Khác";}
+  function menuCategory(item){return item&&Number(item.id)===31?"Banh mi":(item&&item.category)||"Khác";}
   function cartRows(){return Array.from(state.cart.values());}
+  function estimateFields(order){
+    if(!order||order.estimatedPreparationMinutes==null)return {};
+    return {estimatedPreparationMinutes:order.estimatedPreparationMinutes,kitchenNote:order.kitchenNote||"",kitchenService:order.kitchenService||""};
+  }
+  function mergeEstimate(order,source){return Object.assign({},order,estimateFields(source));}
+  function saveEstimate(order){
+    try{
+      if(order&&order.estimatedPreparationMinutes!=null){
+        localStorage.setItem("lastRestaurantOrderEstimate",JSON.stringify(Object.assign({id:order.id},estimateFields(order))));
+      }else localStorage.removeItem("lastRestaurantOrderEstimate");
+    }catch(_){}
+  }
+  function readEstimate(orderId){
+    try{
+      const value=JSON.parse(localStorage.getItem("lastRestaurantOrderEstimate")||"null");
+      return value&&Number(value.id)===Number(orderId)?value:null;
+    }catch(_){return null;}
+  }
 
   function renderCategories(){
-    const all=["Tất cả"].concat(Array.from(new Set(state.menu.map(function(x){return x.category;}))));
+    const all=["Tất cả"].concat(Array.from(new Set(state.menu.map(function(x){return menuCategory(x);}))));
     $("categoryList").innerHTML=all.map(function(c){
       return '<button type="button" class="'+(state.category===c?"active":"")+'" data-category="'+esc(c)+'"><span class="category-symbol">'+(icons[c]||"🍽️")+'</span>'+esc(categoryName(c))+'</button>';
     }).join("");
   }
   function renderMenu(){
-    const term=state.search.trim().toLocaleLowerCase("vi");
+    const term=searchable(state.search.trim());
     const rows=state.menu.filter(function(x){
-      return (state.category==="Tất cả"||x.category===state.category)&&(!term||(x.name+" "+x.description+" "+categoryName(x.category)).toLocaleLowerCase("vi").includes(term));
+      const view=presentationFor(x);
+      return (state.category==="Tất cả"||menuCategory(x)===state.category)&&(!term||searchable(view.name+" "+view.description+" "+categoryName(menuCategory(x))).includes(term));
     });
     $("menuCount").textContent=rows.length+" món đang hiển thị";
     $("menuGrid").innerHTML=rows.length?rows.map(function(x){
-      const selected=state.cart.get(x.id);
-      return '<article class="food-card"><div class="food-art" style="--tone:'+(tones[x.category]||"#edf0df")+'"><span class="food-tag">'+esc(categoryName(x.category))+'</span>'+(icons[x.category]||"🍽️")+'</div>'+
-        '<div class="food-info"><h3 title="'+esc(x.name)+'">'+esc(x.name)+'</h3><p>'+esc(x.description)+'</p><div class="food-bottom"><span class="price">'+money.format(x.price)+'</span>'+
-        '<button class="add'+(selected?" selected":"")+'" data-add="'+x.id+'" type="button">'+(selected?"✓ "+selected.quantity:"+ Thêm")+'</button></div></div></article>';
+      const selected=state.cart.get(x.id),view=presentationFor(x);
+      return '<article class="food-card"><div class="food-art"><img class="food-photo" src="'+foodImage(view)+'" alt="'+esc(view.name)+'" loading="lazy" decoding="async"><span class="food-tag">'+esc(categoryName(menuCategory(x)))+'</span></div>'+
+        '<div class="food-info"><h3 title="'+esc(view.name)+'">'+esc(view.name)+'</h3><p>'+esc(view.description)+'</p><div class="food-bottom"><span class="price">'+money.format(x.price)+'</span>'+
+        '<button class="add'+(selected?" selected":"")+'" data-add="'+x.id+'" type="button" aria-label="Thêm '+esc(view.name)+' vào giỏ">'+(selected?"✓ "+selected.quantity:"+ Thêm")+'</button></div></div></article>';
     }).join(""):'<div class="message">Không tìm thấy món phù hợp. Thử từ khóa khác nhé.</div>';
   }
   function renderCart(){
@@ -69,10 +144,13 @@
     $("cartCount").textContent=quantity;
     $("cartTotal").textContent=money.format(total);
     $("placeOrder").disabled=!rows.length;
+    $("mobileCartJump").hidden=!rows.length;
+    $("mobileCartJump").textContent=rows.length?quantity+" món · "+money.format(total)+" · Xem giỏ":"Giỏ hàng";
     $("cartItems").innerHTML=rows.length?rows.map(function(x){
-      return '<div class="cart-row"><i>'+(icons[x.item.category]||"🍽️")+'</i><div><strong>'+esc(x.item.name)+'</strong><small>'+money.format(x.item.price*x.quantity)+'</small></div>'+
-        '<div class="qty"><button type="button" data-cart="'+x.item.id+'" data-delta="-1">−</button><b>'+x.quantity+'</b><button type="button" data-cart="'+x.item.id+'" data-delta="1">+</button></div></div>';
-    }).join(""):'<div class="empty">🥣<br><br>Giỏ món còn trống<br>Chọn món ngon để bắt đầu.</div>';
+      const view=presentationFor(x.item);
+      return '<div class="cart-row"><img class="cart-thumb" src="'+foodImage(view)+'" alt=""><div><strong>'+esc(view.name)+'</strong><small>'+money.format(x.item.price*x.quantity)+'</small></div>'+
+        '<div class="qty"><button type="button" data-cart="'+x.item.id+'" data-delta="-1" aria-label="Giảm số lượng">−</button><b>'+x.quantity+'</b><button type="button" data-cart="'+x.item.id+'" data-delta="1" aria-label="Tăng số lượng">+</button></div></div>';
+    }).join(""):'<div class="empty">Giỏ hàng đang trống.<br>Chọn món để bắt đầu đơn hàng.</div>';
   }
   function changeCart(id,delta){
     const item=state.menu.find(function(x){return x.id===id;});
@@ -93,10 +171,11 @@
       '<div class="timeline" style="--progress:'+progress+'">'+stages.map(function(step,index){
         return '<div class="step'+(index<current?" done":index===current?" current":"")+'"><i>'+(index<current?"✓":index+1)+'</i><span>'+esc(statusNames[step])+'</span></div>';
       }).join("")+'</div>';
-    const items=(order.items||[]).map(function(item){return '<div class="track-row"><span>'+esc(item.menuItemName)+' × '+item.quantity+'</span><strong>'+money.format(item.lineTotal)+'</strong></div>';}).join("");
+    const items=(order.items||[]).map(function(item){return '<div class="track-row"><span>'+esc(presentationFor({menuItemName:item.menuItemName}).name)+' × '+item.quantity+'</span><strong>'+money.format(item.lineTotal)+'</strong></div>';}).join("");
     const canCancel=status==="Pending"||status==="Preparing";
+    const estimate=order.estimatedPreparationMinutes!=null?'<div class="kitchen-estimate"><strong>Bếp dự kiến khoảng '+esc(order.estimatedPreparationMinutes)+' phút</strong><small>'+esc(order.kitchenNote)+' · '+esc(order.kitchenService)+'</small></div>':'';
     $("trackingContent").innerHTML='<div class="tracking-card"><div><div class="statusline"><span class="pill '+status+'">'+esc(statusNames[status]||status)+'</span><small>'+
-      (order.createdAt?new Date(order.createdAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}):"")+'</small></div>'+timeline+
+      (order.createdAt?new Date(order.createdAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}):"")+'</small></div>'+timeline+estimate+
       (canCancel?'<button id="cancelOrder" class="cancel-order" type="button">Hủy đơn hàng</button>':'')+'</div><div class="track-items">'+
       '<div class="track-row"><span>Người nhận</span><strong>'+esc(order.customerName)+'</strong></div>'+items+
       '<div class="track-row track-total"><span>Tổng cộng</span><strong>'+money.format(order.totalAmount)+'</strong></div></div></div>';
@@ -118,10 +197,11 @@
     }
   }
   async function followOrder(order){
+    saveEstimate(order);
     state.order=order;
     try{localStorage.setItem("lastRestaurantOrderId",String(order.id));}catch(_){}
     renderTracking();await syncHub();
-    try{state.order=await api("/orders/"+encodeURIComponent(order.id));renderTracking();await syncHub();}catch(_){}
+    try{state.order=mergeEstimate(await api("/orders/"+encodeURIComponent(order.id)),order);renderTracking();await syncHub();}catch(_){}
   }
   function statusChanged(message){
     const id=Number(message.orderId);
@@ -149,7 +229,7 @@
   }
 
   function orderCard(order){
-    const lines=(order.items||[]).map(function(item){return '<div class="order-line"><span>'+esc(item.menuItemName)+'</span><span>× '+item.quantity+'</span></div>';}).join("");
+    const lines=(order.items||[]).map(function(item){return '<div class="order-line"><span>'+esc(presentationFor({menuItemName:item.menuItemName}).name)+'</span><span>× '+item.quantity+'</span></div>';}).join("");
     const time=order.createdAt?new Date(order.createdAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}):"";
     return '<article class="order-card"><header><strong>#'+esc(order.id)+'</strong><time>'+esc(time)+'</time></header><p>'+esc(order.customerName)+'</p><div class="order-lines">'+
       (lines||'<small>Chưa có chi tiết món</small>')+'</div><div class="order-sum"><span>Tổng đơn</span><span>'+money.format(order.totalAmount)+'</span></div></article>';
@@ -175,16 +255,16 @@
   async function restoreOrder(){
     let id=null;try{id=localStorage.getItem("lastRestaurantOrderId");}catch(_){}
     if(!id)return;
-    try{state.order=await api("/orders/"+encodeURIComponent(id));renderTracking();await syncHub();}
+    try{state.order=mergeEstimate(await api("/orders/"+encodeURIComponent(id)),readEstimate(id));renderTracking();await syncHub();}
     catch(_){try{localStorage.removeItem("lastRestaurantOrderId");}catch(__){}}
   }
   async function refreshOrder(){
     if(!state.order)return;
-    try{state.order=await api("/orders/"+encodeURIComponent(state.order.id));renderTracking();await syncHub();}catch(_){}
+    try{state.order=mergeEstimate(await api("/orders/"+encodeURIComponent(state.order.id)),state.order);renderTracking();await syncHub();}catch(_){}
   }
   async function loadMenu(){
     try{state.menu=await api("/menu")||[];renderCategories();renderMenu();renderCart();}
-    catch(error){$("menuMessage").textContent="Không tải được thực đơn: "+error.message;$("menuMessage").hidden=false;$("menuCount").textContent="Chưa kết nối được Order API";}
+    catch(error){$("menuMessage").textContent="Không tải được thực đơn: "+errorText(error);$("menuMessage").hidden=false;$("menuCount").textContent="Chưa kết nối được Order API";}
   }
   async function submitOrder(event){
     event.preventDefault();
@@ -196,13 +276,13 @@
       const order=await api("/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({customerName:name,items:items})});
       state.cart.clear();renderCart();renderMenu();await followOrder(order);toast("Đã gửi đơn #"+order.id+" đến bếp.");
       $("trackingPanel").scrollIntoView({behavior:"smooth",block:"center"});refreshKitchen();
-    }catch(error){toast(error.message||"Chưa gửi được đơn.",true);}
+    }catch(error){toast(errorText(error)||"Chưa gửi được đơn.",true);}
     finally{button.querySelector("span").textContent="Gửi đơn đến bếp";button.disabled=state.cart.size===0;}
   }
   async function cancelOrder(){
     if(!state.order)return;
-    try{state.order=await api("/orders/"+encodeURIComponent(state.order.id)+"/cancel",{method:"POST"});renderTracking();await syncHub();await refreshKitchen();toast("Đơn #"+state.order.id+" đã được hủy.");}
-    catch(error){toast(error.message||"Không hủy được đơn.",true);}
+    try{state.order=mergeEstimate(await api("/orders/"+encodeURIComponent(state.order.id)+"/cancel",{method:"POST"}),state.order);renderTracking();await syncHub();await refreshKitchen();toast("Đơn #"+state.order.id+" đã được hủy.");}
+    catch(error){toast(errorText(error)||"Không hủy được đơn.",true);}
   }
   function showPage(id){
     document.querySelectorAll(".page").forEach(function(p){p.hidden=p.id!==id;});
@@ -218,6 +298,7 @@
   $("checkoutForm").addEventListener("submit",submitOrder);
   $("trackingContent").addEventListener("click",function(e){if(e.target.closest("#cancelOrder"))cancelOrder();});
   $("hideTracking").addEventListener("click",function(){$("trackingPanel").hidden=true;});
+  $("mobileCartJump").addEventListener("click",function(){$("checkoutForm").scrollIntoView({behavior:"smooth",block:"center"});});
   $("refreshKitchen").addEventListener("click",refreshKitchen);
   loadMenu();restoreOrder();connectHub();refreshKitchen();
   window.setInterval(refreshKitchen,5000);

@@ -7,20 +7,20 @@
 </head>
 <body data-notification-base="http://localhost:5270">
 <header class="topbar">
-  <a class="brand" href="/"><span class="brand-mark">NM</span><span><strong>Bếp Nhà Mình</strong><small>FRESH · LOCAL · WARM</small></span></a>
-  <nav><button class="nav-button active" data-page="orderPage">01&nbsp; Đặt món</button><button class="nav-button" data-page="kitchenPage">02&nbsp; Bảng bếp</button></nav>
+  <a class="brand" href="/"><span class="brand-mark">NM</span><span><strong>Bếp Nhà Mình</strong><small>MÓN VIỆT · NẤU TƯƠI MỖI NGÀY</small></span></a>
+  <nav><button class="nav-button active" data-page="orderPage">Đặt món</button><button class="nav-button" data-page="kitchenPage">Bảng bếp</button></nav>
   <div id="realtimeBadge" class="connection connecting"><i></i><span id="realtimeLabel">Đang kết nối</span></div>
 </header>
 <main class="container">
 <section id="orderPage" class="page">
   <div class="hero">
-    <div><p class="eyebrow">BỮA NGON, GỌI MÓN THẬT DỄ</p><h1>Chọn món ngon,<br><em>để bếp lo.</em></h1><p class="hero-copy">Chọn món bạn thích, bếp sẽ cập nhật tiến độ ngay trên màn hình.</p><div class="hero-points"><span>✦ Thực đơn 31 món</span><span>↗ Theo dõi đơn trực tiếp</span></div></div>
-    <div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="plate">🍜</div><div class="hero-tag">●&nbsp; Nấu mới khi bạn gọi</div></div>
+    <div><p class="eyebrow">BỮA NGON, GỌI MÓN THẬT DỄ</p><h1>Chọn món ngon,<br><em>để bếp lo.</em></h1><p class="hero-copy">Chọn món bạn thích, bếp sẽ cập nhật tiến độ ngay trên màn hình.</p><div class="hero-points"><span>31 món Việt thân quen</span><span>Theo dõi đơn từ lúc vào bếp</span></div></div>
+    <div class="hero-art"><img class="hero-photo" src="/images/foods/01-pho-bo.jpg" alt="Tô phở bò nóng với rau thơm và chanh"><div class="hero-tag"><i></i> Nấu mới theo đơn</div></div>
   </div>
   <div class="section-title"><div><p class="eyebrow dark">THỰC ĐƠN NHÀ MÌNH</p><h2>Hôm nay ăn gì?</h2></div><label class="search">⌕ <input id="menuSearch" placeholder="Tìm món bạn thích..." type="search"></label></div>
   <div class="order-layout">
     <aside class="categories"><p class="caption">DANH MỤC</p><div id="categoryList"></div><div class="side-note"><span>♨</span><strong>Nấu theo đơn</strong><small>Món ăn được gửi thẳng đến hàng đợi của bếp.</small></div></aside>
-    <section class="menu-section"><div class="menu-meta"><strong id="menuCount">Đang tải thực đơn...</strong><span>GIÁ NIÊM YẾT · VND</span></div><div id="menuMessage" class="message" hidden></div><div id="menuGrid" class="menu-grid"></div></section>
+    <section class="menu-section"><div class="menu-meta"><strong id="menuCount">Đang tải thực đơn...</strong><span>Giá tính bằng VND</span></div><div id="menuMessage" class="message" hidden></div><div id="menuGrid" class="menu-grid"></div></section>
     <aside class="cart"><div class="cart-title"><div><p class="eyebrow dark">ĐƠN CỦA BẠN</p><h2>Giỏ món <span id="cartCount">0</span></h2></div><b>▱</b></div><div id="cartItems" class="cart-items"></div>
       <form id="checkoutForm"><label for="customerName">Tên người nhận</label><input id="customerName" maxlength="150" placeholder="Ví dụ: Minh Anh" required><div class="total"><span>Tạm tính</span><strong id="cartTotal">0 ₫</strong></div><button id="placeOrder" class="primary" type="submit" disabled><span>Gửi đơn đến bếp</span><span>→</span></button><small class="hint">Theo dõi trạng thái đơn ngay sau khi đặt.</small></form>
     </aside>
@@ -45,7 +45,8 @@
 </section>
 </main>
 <footer><b class="footer-mark">NM</b><strong>Bếp Nhà Mình</strong><span>· Đặt món gọn, bếp xử lý nhanh.</span><small>REST + GraphQL + SignalR</small></footer>
+<button id="mobileCartJump" class="mobile-cart-jump" type="button" hidden>Giỏ hàng</button>
 <div id="toastRegion" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.11/dist/browser/signalr.min.js"></script>
+<script src="/lib/signalr.min.js"></script>
 <script src="/app.js" defer></script>
 </body></html>

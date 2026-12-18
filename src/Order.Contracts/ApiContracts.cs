@@ -38,6 +38,17 @@ public sealed record OrderResponseDto(
     string Status,
     DateTimeOffset CreatedAt);
 
+public sealed record OrderCreatedResponseDto(
+    int Id,
+    string CustomerName,
+    List<OrderDetailResponseDto> Items,
+    decimal TotalAmount,
+    string Status,
+    DateTimeOffset CreatedAt,
+    int EstimatedPreparationMinutes,
+    string KitchenNote,
+    string KitchenService);
+
 public sealed record OrderStatusResponseDto(
     int OrderId,
     string Status,

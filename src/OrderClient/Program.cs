@@ -104,7 +104,7 @@ try
         return;
     }
 
-    var order = await response.Content.ReadFromJsonAsync<OrderResponseDto>();
+    var order = await response.Content.ReadFromJsonAsync<OrderCreatedResponseDto>();
     if (order is null)
     {
         Console.WriteLine("API khong tra ve duoc thong tin don hang.");
@@ -114,6 +114,8 @@ try
     Console.WriteLine($"\nDa tao don #{order.Id} cho {order.CustomerName}.");
     Console.WriteLine($"Tong tien: {order.TotalAmount:N0} VND");
     Console.WriteLine($"Trang thai ban dau: {order.Status}");
+    Console.WriteLine($"Bep uoc tinh: {order.EstimatedPreparationMinutes} phut ({order.KitchenService})");
+    Console.WriteLine(order.KitchenNote);
 
     // Subscribe immediately, then read REST once to cover a status change during subscription.
     watchedOrderId = order.Id;

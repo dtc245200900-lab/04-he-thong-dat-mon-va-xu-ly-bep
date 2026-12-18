@@ -6,6 +6,7 @@
     <Project Path="src/OrderClient/OrderClient.csproj" />
     <Project Path="src/OrderGraphqlClient/OrderGraphqlClient.csproj" />
     <Project Path="src/KitchenWorker/KitchenWorker.csproj" />
+    <Project Path="src/Kitchen.GrpcService/Kitchen.GrpcService.csproj" />
     <Project Path="src/NotificationService/NotificationService.csproj" />
   </Folder>
 </Solution>
