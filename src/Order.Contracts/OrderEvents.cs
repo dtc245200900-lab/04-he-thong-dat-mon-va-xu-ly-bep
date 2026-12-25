@@ -12,7 +12,12 @@ public static class OrderEventNames
     public const string OrderStatusChanged = "OrderStatusChanged";
 }
 
-public sealed record OrderCreatedMessage(int OrderId, DateTimeOffset CreatedAt);
+public sealed record OrderPreparationItem(string Category, int Quantity);
+
+public sealed record OrderCreatedMessage(
+    int OrderId,
+    DateTimeOffset CreatedAt,
+    List<OrderPreparationItem>? Items = null);
 
 public sealed record OrderStatusChangedMessage(
     int OrderId,

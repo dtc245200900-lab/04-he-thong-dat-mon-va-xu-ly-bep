@@ -4,27 +4,26 @@
 
 ```mermaid
 flowchart LR
-    Client[OrderClient / Web] -->|REST JSON| API[OrderApi]
-    API -->|protobuf unary RPC: estimate| Grpc[Kitchen.GrpcService]
-    Grpc -->|estimate + kitchen note| API
-    API -->|Order + outbox transaction| DB[(SQLite)]
-    API -->|orders.created| MQ[(RabbitMQ)]
+    Client[OrderClient / Web] -->|POST REST JSON| API[OrderApi]
+    API -->|Order + Outbox transaction| DB[(SQLite)]
+    API -->|202 Accepted| Client
+    API -->|Persistent orders.created| MQ[(RabbitMQ)]
     MQ --> Kitchen[KitchenWorker]
-    Kitchen -->|Status + outbox| DB
+    Kitchen -->|gRPC estimate| Grpc[Kitchen.GrpcService]
+    Kitchen -->|Status + ETA + outbox| DB
     Kitchen -->|orders.status.changed| MQ
     MQ --> Notify[NotificationService]
     Notify -->|SignalR group by order ID| Client
 ```
 
 1. Máy khách đọc thực đơn và gửi đơn JSON qua REST tới `OrderApi`.
-2. Trước khi lưu đơn, `OrderApi` chuyển các dòng món sang protobuf và gọi `Kitchen.GrpcService` bằng unary gRPC để lấy thời gian chuẩn bị dự kiến.
-3. Khi nhận được ước tính, `OrderApi` lưu đơn `Pending` cùng outbox trong một transaction SQLite rồi trả kết quả 201 JSON. Nếu gRPC lỗi hoặc quá deadline, API trả 503/504 và không tạo đơn.
-4. `OrderApi` publish sự kiện bền vững vào RabbitMQ; outbox thử lại nếu broker tạm thời chưa sẵn sàng.
-5. `KitchenWorker` nhận từng đơn, chuyển `Pending` → `Preparing` → `Ready`, rồi ghi sự kiện trạng thái vào outbox.
-6. `KitchenWorker` publish sự kiện trạng thái vào RabbitMQ.
-7. `NotificationService` nhận sự kiện và gửi SignalR tới client đang theo dõi đúng mã đơn.
+2. API kiểm tra dữ liệu, lưu đơn ở trạng thái `Processing` cùng thông điệp outbox trong một transaction SQLite, rồi trả `202 Accepted` cùng mã đơn và URL tra cứu trạng thái. API không chờ xử lý bếp hay ước tính ETA.
+3. Outbox publisher gửi thông điệp bền vững `orders.created` vào RabbitMQ. Nếu broker tạm thời chưa sẵn sàng, thông điệp vẫn nằm trong outbox để thử gửi lại.
+4. `KitchenWorker` nhận từng thông điệp với ACK thủ công, gọi `Kitchen.GrpcService` để tính ETA, lưu ETA, chuyển đơn `Processing` → `Preparing` → `Ready`, rồi ACK sau khi xử lý thành công. Lỗi tạm thời được NACK và đưa lại hàng đợi; thông điệp sai định dạng bị reject không requeue.
+5. Worker ghi sự kiện trạng thái vào outbox; RabbitMQ chuyển sự kiện tới `NotificationService`, dịch vụ này phát SignalR tới máy khách theo mã đơn.
+6. Máy khách dùng `GET /orders/{id}` để tra cứu trạng thái và ETA mới nhất.
 
-Các trạng thái được hỗ trợ: `Pending`, `Preparing`, `Ready`, `Cancelled`. Có thể hủy đơn bằng `POST /orders/{id}/cancel` khi đơn còn `Pending` hoặc `Preparing`.
+Các trạng thái mới: `Processing`, `Preparing`, `Ready`, `Cancelled`. `Pending` được giữ để tương thích với dữ liệu cũ. Có thể hủy đơn khi đơn còn `Processing`, `Pending` hoặc `Preparing`.
 
 ## Chạy bằng Docker và .NET
 
@@ -52,7 +51,7 @@ docker run -d `
 # Chạy lại:       docker start restaurant-ordering-rabbitmq
 ```
 
-Mở năm terminal và chạy theo thứ tự bên dưới. Khởi động dịch vụ gRPC trước OrderApi. API khởi tạo hoặc cập nhật schema SQLite trước khi các service còn lại dùng chung cơ sở dữ liệu.
+Mở năm terminal và chạy theo thứ tự bên dưới. `OrderApi` áp dụng migration SQLite khi khởi động; các tiến trình khác dùng chung cơ sở dữ liệu. `KitchenWorker` gọi gRPC để lấy ETA sau khi nhận đơn.
 
 ```powershell
 dotnet run --project src/Kitchen.GrpcService
@@ -80,16 +79,16 @@ API tự áp dụng EF migrations khi khởi động. Mặc định SQLite nằm
 
 Sau khi khởi động RabbitMQ, OrderApi, KitchenWorker và NotificationService, mở http://localhost:5258 trong trình duyệt. Trang được phục vụ trực tiếp bởi OrderApi.
 
-- Đặt món: tìm/lọc món, chỉnh số lượng trong giỏ, gửi đơn, theo dõi trạng thái và hủy đơn khi còn Pending hoặc Preparing.
+- Đặt món: tìm/lọc món, chỉnh số lượng trong giỏ, gửi đơn, nhận mã đơn ngay qua HTTP 202, theo dõi trạng thái và hủy đơn khi còn Processing, Pending hoặc Preparing.
 - Bảng bếp: xem đơn theo bốn trạng thái; dữ liệu lấy bằng GraphQL, cập nhật trạng thái nhận qua SignalR.
 - Đơn mới được làm mới định kỳ; trạng thái của đơn đang theo dõi được đẩy trực tiếp qua SignalR.
 
-Trình duyệt tải SignalR JavaScript client từ jsDelivr. Nếu không tải được thư viện hoặc NotificationService chưa chạy, trang vẫn dùng REST và đồng bộ trạng thái dự phòng.
+SignalR JavaScript client được phục vụ từ tệp cục bộ. Nếu NotificationService chưa chạy, trang vẫn dùng REST và đồng bộ trạng thái dự phòng.
 
 ## API
 
 - `GET /menu`, `GET /menu/{id}`
-- `POST /orders`
+- `POST /orders` → `202 Accepted` cùng mã đơn và URL tra cứu
 - `GET /orders`, `GET /orders?status=Preparing`
 - `GET /orders/{id}`
 - `PUT /orders/{id}/status`
@@ -141,21 +140,29 @@ dotnet run --project src/OrderGraphqlClient -- http://localhost:5258
 
 Máy khách gửi hai truy vấn tới cùng `/graphql`; phản hồi chỉ chứa các trường được chọn. Trường không có trong schema sẽ bị GraphQL từ chối với lỗi validation.
 
-## Đối chiếu năm chương mẫu
+
+### Thử hàng đợi khi worker dừng
+
+1. Khởi động RabbitMQ và `OrderApi`, nhưng tạm dừng `KitchenWorker`.
+2. Gửi đơn mới. API trả `202 Accepted`; `GET /orders/{id}` cho thấy `Processing`.
+3. Gửi thêm đơn; chúng nằm chờ trong RabbitMQ/outbox trong lúc worker dừng.
+4. Khởi động lại `KitchenWorker`. Worker xử lý lần lượt, cập nhật ETA và trạng thái; kiểm tra bằng REST hoặc giao diện.
+## Đối chiếu sáu chương mẫu
 
 - **Chương 1:** tách máy khách–máy chủ, REST request–response và trao đổi sự kiện bất đồng bộ qua RabbitMQ.
 - **Chương 2:** tài nguyên REST, route/query/body, DTO riêng, kiểm tra dữ liệu và mã phản hồi HTTP.
 - **Chương 3:** client kết nối SignalR, theo dõi theo mã đơn, tự kết nối lại và nhận sự kiện trạng thái do server đẩy.
 - **Chương 4:** bổ sung GraphQL cho truy vấn thực đơn và đơn hàng; client chọn trường theo từng màn hình, REST tiếp tục xử lý các thao tác thay đổi trạng thái.
-- **Chương 5:** `OrderApi` giữ API REST hướng máy khách, còn giao tiếp nội bộ với `Kitchen.GrpcService` dùng `.proto`, stub sinh tự động, deadline, cancellation và xử lý `RpcException`.
+- **Chương 5:** giao tiếp nội bộ với `Kitchen.GrpcService` dùng `.proto`, stub sinh tự động, deadline, cancellation và xử lý lỗi gRPC.
+- **Chương 6:** API trả `202 Accepted` sau khi lưu đơn + outbox; RabbitMQ giữ thông điệp bền vững, `KitchenWorker` xử lý nền với ACK/NACK thủ công, gọi gRPC lấy ETA và cập nhật trạng thái; API REST cho phép tra cứu.
 
-## gRPC nội bộ (Chương 5)
+## gRPC nội bộ và xử lý hàng đợi (Chương 5–6)
 
-`Kitchen.GrpcService` dùng hợp đồng `src/Kitchen.GrpcService/Protos/kitchen-estimation.proto`; dịch vụ triển khai server stub còn `OrderApi` sinh client stub từ cùng tệp `.proto`. Luồng tạo đơn giữ nguyên REST/JSON ở phía máy khách, gọi unary gRPC/Protocol Buffers nội bộ để lấy ước tính thời gian chuẩn bị, rồi bổ sung `estimatedPreparationMinutes`, `kitchenNote` và `kitchenService` vào phản hồi REST.
+`Kitchen.GrpcService` dùng hợp đồng `src/Kitchen.GrpcService/Protos/kitchen-estimation.proto`; dịch vụ triển khai server stub còn `KitchenWorker` sử dụng client stub sinh từ cùng tệp `.proto`. Luồng REST/JSON tiếp nhận đơn bất đồng bộ. `KitchenWorker` gọi unary gRPC/Protocol Buffers sau khi đọc thông điệp RabbitMQ; các trường `estimatedPreparationMinutes`, `kitchenNote` và `kitchenService` được lưu trong SQLite rồi đọc qua `GET /orders/{id}`.
 
-Mọi lời gọi đều đặt deadline theo `KitchenGrpc:DeadlineSeconds` (mặc định 2 giây) và truyền cancellation token của HTTP request. Deadline trả HTTP 504; lỗi `Unavailable` tức thời trả HTTP 503. Khi dịch vụ dừng và kết nối không thể hoàn tất trước deadline, gRPC có thể kết thúc bằng `DeadlineExceeded` (HTTP 504). Các lỗi này xảy ra trước transaction lưu đơn. Địa chỉ dịch vụ cấu hình tại `KitchenGrpc:Address`; cổng HTTP/2 của dịch vụ bếp cấu hình tại `KitchenGrpc:Port` (mặc định 5301). Tham số `Kitchen:EstimateDelayMilliseconds` có thể dùng để mô phỏng xử lý chậm khi thực hành deadline.
+Worker đặt deadline theo `KitchenGrpc:DeadlineSeconds` (mặc định 2 giây) và truyền cancellation token khi gọi gRPC. Nếu gRPC lỗi tạm thời, worker NACK để RabbitMQ giao lại thông điệp; đơn đã tiếp nhận vẫn được lưu và tra cứu qua REST. Địa chỉ dịch vụ cấu hình tại `KitchenGrpc:Address`; cổng HTTP/2 của dịch vụ bếp cấu hình tại `KitchenGrpc:Port` (mặc định 5301). Tham số `Kitchen:EstimateDelayMilliseconds` có thể dùng để mô phỏng xử lý chậm.
 
-Chạy riêng lát cắt REST → gRPC bằng hai terminal (không cần RabbitMQ để kiểm tra lời gọi ước tính):
+Chạy `Kitchen.GrpcService` trước `KitchenWorker` để worker có thể tính ETA khi nhận đơn.
 
 ```powershell
 dotnet run --project src/Kitchen.GrpcService
@@ -171,4 +178,4 @@ Gửi thử từ PowerShell:
 Invoke-RestMethod -Method Post -Uri http://localhost:5258/orders -ContentType 'application/json' -Body '{"customerName":"Demo gRPC","items":[{"menuItemId":1,"quantity":2}]}'
 ```
 
-Kết quả có các trường `estimatedPreparationMinutes`, `kitchenNote` và `kitchenService`. Nếu muốn chạy toàn bộ luồng trạng thái bất đồng bộ của các chương trước, khởi động thêm RabbitMQ, `KitchenWorker` và `NotificationService` như hướng dẫn phía trên.
+API trả `202 Accepted` cùng `{ "orderId": ..., "status": "Processing", "statusUrl": "/orders/{id}" }`. Sau khi worker xử lý, dùng `GET http://localhost:5258/orders/{id}` để xem trạng thái và các trường ETA.

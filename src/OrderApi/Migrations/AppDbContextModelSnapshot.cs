@@ -28,11 +28,22 @@ namespace OrderApi.Migrations
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("EstimatedPreparationMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("KitchenNote")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KitchenService")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
-                        .IsRequired()
                         .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("TotalAmount")
@@ -59,6 +70,7 @@ namespace OrderApi.Migrations
 
                     b.Property<string>("MenuItemName")
                         .IsRequired()
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("OrderId")

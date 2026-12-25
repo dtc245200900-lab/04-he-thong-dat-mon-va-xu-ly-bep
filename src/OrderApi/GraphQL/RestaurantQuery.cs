@@ -48,6 +48,9 @@ public sealed class RestaurantQuery
                 detail.LineTotal)).ToList(),
             order.TotalAmount,
             order.Status,
-            new DateTimeOffset(DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc)));
+            new DateTimeOffset(DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc)),
+            order.EstimatedPreparationMinutes,
+            order.KitchenNote,
+            order.KitchenService);
     }
 }

@@ -1,4 +1,6 @@
+using Grpc.Net.Client;
 using Microsoft.EntityFrameworkCore;
+using RestaurantOrdering.Kitchen.Grpc;
 using KitchenWorker;
 using Order.Messaging;
 using OrderApi.Data;
@@ -15,6 +17,11 @@ var rabbitOptions = new RabbitMqOptions();
 builder.Configuration.GetSection("RabbitMq").Bind(rabbitOptions);
 builder.Services.AddSingleton(new RabbitMqPublisher(rabbitOptions, "restaurant-ordering:kitchen-worker"));
 builder.Services.AddHostedService<OutboxPublisherService>();
+
+var grpcAddress = builder.Configuration["KitchenGrpc:Address"] ?? "http://localhost:5301";
+builder.Services.AddSingleton(_ => GrpcChannel.ForAddress(grpcAddress));
+builder.Services.AddSingleton(serviceProvider =>
+    new KitchenEstimator.KitchenEstimatorClient(serviceProvider.GetRequiredService<GrpcChannel>()));
 builder.Services.AddHostedService<KitchenOrderConsumer>();
 
 await builder.Build().RunAsync();

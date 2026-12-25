@@ -17,11 +17,11 @@
     <div><p class="eyebrow">BỮA NGON, GỌI MÓN THẬT DỄ</p><h1>Chọn món ngon,<br><em>để bếp lo.</em></h1><p class="hero-copy">Chọn món bạn thích, bếp sẽ cập nhật tiến độ ngay trên màn hình.</p><div class="hero-points"><span>31 món Việt thân quen</span><span>Theo dõi đơn từ lúc vào bếp</span></div></div>
     <div class="hero-art"><img class="hero-photo" src="/images/foods/01-pho-bo.jpg" alt="Tô phở bò nóng với rau thơm và chanh"><div class="hero-tag"><i></i> Nấu mới theo đơn</div></div>
   </div>
-  <div class="section-title"><div><p class="eyebrow dark">THỰC ĐƠN NHÀ MÌNH</p><h2>Hôm nay ăn gì?</h2></div><label class="search">⌕ <input id="menuSearch" placeholder="Tìm món bạn thích..." type="search"></label></div>
+  <div class="section-title"><div><p class="eyebrow dark">THỰC ĐƠN NHÀ MÌNH</p><h2>Hôm nay ăn gì?</h2></div><label class="search"><span aria-hidden="true">⌕</span><input id="menuSearch" aria-label="Tìm món trong thực đơn" placeholder="Tìm món bạn thích..." type="search"></label></div>
   <div class="order-layout">
     <aside class="categories"><p class="caption">DANH MỤC</p><div id="categoryList"></div><div class="side-note"><span>♨</span><strong>Nấu theo đơn</strong><small>Món ăn được gửi thẳng đến hàng đợi của bếp.</small></div></aside>
     <section class="menu-section"><div class="menu-meta"><strong id="menuCount">Đang tải thực đơn...</strong><span>Giá tính bằng VND</span></div><div id="menuMessage" class="message" hidden></div><div id="menuGrid" class="menu-grid"></div></section>
-    <aside class="cart"><div class="cart-title"><div><p class="eyebrow dark">ĐƠN CỦA BẠN</p><h2>Giỏ món <span id="cartCount">0</span></h2></div><b>▱</b></div><div id="cartItems" class="cart-items"></div>
+    <aside class="cart"><div class="cart-title"><div><p class="eyebrow dark">ĐƠN CỦA BẠN</p><h2>Giỏ món <span id="cartCount">0</span></h2></div><b aria-hidden="true">🛍</b></div><div id="cartItems" class="cart-items"></div>
       <form id="checkoutForm"><label for="customerName">Tên người nhận</label><input id="customerName" maxlength="150" placeholder="Ví dụ: Minh Anh" required><div class="total"><span>Tạm tính</span><strong id="cartTotal">0 ₫</strong></div><button id="placeOrder" class="primary" type="submit" disabled><span>Gửi đơn đến bếp</span><span>→</span></button><small class="hint">Theo dõi trạng thái đơn ngay sau khi đặt.</small></form>
     </aside>
   </div>

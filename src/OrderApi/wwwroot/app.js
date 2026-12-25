@@ -51,7 +51,7 @@
     return {name:String(item&&(item.menuItemName||item.name)||"Món ăn"),description:String(item&&item.description||""),image:""};
   }
   function foodImage(view){return view.image?"/images/foods/"+view.image:"/images/foods/01-pho-bo.jpg";}
-  const statusNames = {Pending:"Đã nhận đơn",Preparing:"Bếp đang chuẩn bị",Ready:"Sẵn sàng",Cancelled:"Đã hủy"};
+  const statusNames = {Processing:"Đã nhận, chờ bếp",Pending:"Đã nhận đơn",Preparing:"Bếp đang chuẩn bị",Ready:"Sẵn sàng",Cancelled:"Đã hủy"};
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g,function (c) {
@@ -165,16 +165,16 @@
     $("trackingPanel").hidden=!order;
     if(!order)return;
     $("orderNumber").textContent="#"+order.id;
-    const status=order.status||"Pending", stages=["Pending","Preparing","Ready"], current=stages.indexOf(status);
+    const status=order.status||"Processing", displayStatus=status==="Pending"?"Processing":status, statusClass=status==="Processing"?"Pending":status, stages=["Processing","Preparing","Ready"], current=stages.indexOf(displayStatus);
     const progress=status==="Ready"?"82%":status==="Preparing"?"41%":"0%";
     const timeline=status==="Cancelled"?'<div class="cancel-msg">Đơn hàng đã được hủy.</div>':
       '<div class="timeline" style="--progress:'+progress+'">'+stages.map(function(step,index){
         return '<div class="step'+(index<current?" done":index===current?" current":"")+'"><i>'+(index<current?"✓":index+1)+'</i><span>'+esc(statusNames[step])+'</span></div>';
       }).join("")+'</div>';
     const items=(order.items||[]).map(function(item){return '<div class="track-row"><span>'+esc(presentationFor({menuItemName:item.menuItemName}).name)+' × '+item.quantity+'</span><strong>'+money.format(item.lineTotal)+'</strong></div>';}).join("");
-    const canCancel=status==="Pending"||status==="Preparing";
+    const canCancel=status==="Processing"||status==="Pending"||status==="Preparing";
     const estimate=order.estimatedPreparationMinutes!=null?'<div class="kitchen-estimate"><strong>Bếp dự kiến khoảng '+esc(order.estimatedPreparationMinutes)+' phút</strong><small>'+esc(order.kitchenNote)+' · '+esc(order.kitchenService)+'</small></div>':'';
-    $("trackingContent").innerHTML='<div class="tracking-card"><div><div class="statusline"><span class="pill '+status+'">'+esc(statusNames[status]||status)+'</span><small>'+
+    $("trackingContent").innerHTML='<div class="tracking-card"><div><div class="statusline"><span class="pill '+statusClass+'">'+esc(statusNames[status]||status)+'</span><small>'+
       (order.createdAt?new Date(order.createdAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}):"")+'</small></div>'+timeline+estimate+
       (canCancel?'<button id="cancelOrder" class="cancel-order" type="button">Hủy đơn hàng</button>':'')+'</div><div class="track-items">'+
       '<div class="track-row"><span>Người nhận</span><strong>'+esc(order.customerName)+'</strong></div>'+items+
@@ -182,8 +182,8 @@
   }
   function wantedOrders(){
     const ids=new Set();
-    if(state.order&&["Pending","Preparing"].includes(state.order.status))ids.add(Number(state.order.id));
-    state.orders.forEach(function(o){if(["Pending","Preparing"].includes(o.status))ids.add(Number(o.id));});
+    if(state.order&&["Processing","Pending","Preparing"].includes(state.order.status))ids.add(Number(state.order.id));
+    state.orders.forEach(function(o){if(["Processing","Pending","Preparing"].includes(o.status))ids.add(Number(o.id));});
     return ids;
   }
   async function syncHub(){
@@ -235,9 +235,9 @@
       (lines||'<small>Chưa có chi tiết món</small>')+'</div><div class="order-sum"><span>Tổng đơn</span><span>'+money.format(order.totalAmount)+'</span></div></article>';
   }
   function renderBoard(){
-    const map={Pending:["pendingLane","pendingLaneCount","pendingCount"],Preparing:["preparingLane","preparingLaneCount","preparingCount"],Ready:["readyLane","readyLaneCount","readyCount"],Cancelled:["cancelledLane","cancelledLaneCount","cancelledCount"]};
+    const map={Processing:["pendingLane","pendingLaneCount","pendingCount"],Preparing:["preparingLane","preparingLaneCount","preparingCount"],Ready:["readyLane","readyLaneCount","readyCount"],Cancelled:["cancelledLane","cancelledLaneCount","cancelledCount"]};
     Object.keys(map).forEach(function(status){
-      const rows=state.orders.filter(function(o){return o.status===status;}),ids=map[status];
+      const rows=state.orders.filter(function(o){return status==="Processing"?(o.status==="Processing"||o.status==="Pending"):o.status===status;}),ids=map[status];
       $(ids[1]).textContent=rows.length;$(ids[2]).textContent=rows.length;
       $(ids[0]).innerHTML=rows.length?rows.map(orderCard).join(""):'<div class="empty-lane">Chưa có đơn</div>';
     });
@@ -273,8 +273,9 @@
     if(!name||!items.length){toast("Nhập tên và chọn ít nhất một món nhé.",true);return;}
     const button=$("placeOrder");button.disabled=true;button.querySelector("span").textContent="Đang gửi đơn...";
     try{
-      const order=await api("/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({customerName:name,items:items})});
-      state.cart.clear();renderCart();renderMenu();await followOrder(order);toast("Đã gửi đơn #"+order.id+" đến bếp.");
+      const accepted=await api("/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({customerName:name,items:items})});
+      const order={id:accepted.orderId,status:accepted.status};
+      state.cart.clear();renderCart();renderMenu();await followOrder(order);toast("Đã nhận đơn #"+order.id+" và đưa vào hàng đợi bếp.");
       $("trackingPanel").scrollIntoView({behavior:"smooth",block:"center"});refreshKitchen();
     }catch(error){toast(errorText(error)||"Chưa gửi được đơn.",true);}
     finally{button.querySelector("span").textContent="Gửi đơn đến bếp";button.disabled=state.cart.size===0;}

@@ -98,31 +98,30 @@ try
         requestedItems);
 
     using var response = await http.PostAsJsonAsync("/orders", request);
-    if (response.StatusCode != HttpStatusCode.Created)
+    if (response.StatusCode != HttpStatusCode.Accepted)
     {
         await PrintApiErrorAsync(response);
         return;
     }
 
-    var order = await response.Content.ReadFromJsonAsync<OrderCreatedResponseDto>();
-    if (order is null)
+    var accepted = await response.Content.ReadFromJsonAsync<OrderAcceptedResponseDto>();
+    if (accepted is null)
     {
-        Console.WriteLine("API khong tra ve duoc thong tin don hang.");
+        Console.WriteLine("API khong tra ve thong tin tiep nhan don.");
         return;
     }
 
-    Console.WriteLine($"\nDa tao don #{order.Id} cho {order.CustomerName}.");
-    Console.WriteLine($"Tong tien: {order.TotalAmount:N0} VND");
-    Console.WriteLine($"Trang thai ban dau: {order.Status}");
-    Console.WriteLine($"Bep uoc tinh: {order.EstimatedPreparationMinutes} phut ({order.KitchenService})");
-    Console.WriteLine(order.KitchenNote);
+    var orderId = accepted.OrderId;
+    Console.WriteLine();
+    Console.WriteLine($"API da tiep nhan don #{orderId} (HTTP 202 Accepted).");
+    Console.WriteLine($"Trang thai ban dau: {accepted.Status}. ETA se duoc KitchenWorker cap nhat sau.");
 
     // Subscribe immediately, then read REST once to cover a status change during subscription.
-    watchedOrderId = order.Id;
-    await connection.InvokeAsync("WatchOrder", order.Id);
+    watchedOrderId = orderId;
+    await connection.InvokeAsync("WatchOrder", orderId);
     Console.WriteLine("Dang theo doi trang thai don qua SignalR...");
 
-    var current = await http.GetFromJsonAsync<OrderResponseDto>($"/orders/{order.Id}");
+    var current = await http.GetFromJsonAsync<OrderResponseDto>($"/orders/{orderId}");
     if (current?.Status is OrderStatuses.Ready or OrderStatuses.Cancelled)
     {
         terminalStatusReceived.TrySetResult(current.Status);
@@ -137,11 +136,11 @@ try
         Console.WriteLine("Het thoi gian cho thong bao. Dang doc lai don bang REST...");
     }
 
-    var latestOrder = await http.GetFromJsonAsync<OrderResponseDto>($"/orders/{order.Id}");
+    var latestOrder = await http.GetFromJsonAsync<OrderResponseDto>($"/orders/{orderId}");
     Console.WriteLine($"Trang thai hien tai: {latestOrder?.Status ?? "khong doc duoc"}");
-    Console.WriteLine($"Tra cuu lai: {apiBaseUrl}/orders/{order.Id}");
+    Console.WriteLine($"Tra cuu lai: {apiBaseUrl}/orders/{orderId}");
 
-    await connection.InvokeAsync("UnwatchOrder", order.Id);
+    await connection.InvokeAsync("UnwatchOrder", orderId);
     watchedOrderId = null;
 }
 catch (HttpRequestException exception)

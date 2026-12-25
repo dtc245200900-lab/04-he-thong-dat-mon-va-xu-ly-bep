@@ -1,8 +1,5 @@
 using System.Text.Json;
 using HotChocolate.AspNetCore;
-using Grpc.Core;
-using Grpc.Net.Client;
-using RestaurantOrdering.Kitchen.Grpc;
 using Path = System.IO.Path;
 using Microsoft.EntityFrameworkCore;
 using Order.Contracts;
@@ -29,10 +26,6 @@ builder.Configuration.GetSection("RabbitMq").Bind(rabbitOptions);
 builder.Services.AddSingleton(new RabbitMqPublisher(rabbitOptions, "restaurant-ordering:order-api"));
 builder.Services.AddHostedService<OutboxPublisherService>();
 
-var kitchenGrpcAddress = builder.Configuration["KitchenGrpc:Address"] ?? "http://localhost:5301";
-builder.Services.AddSingleton(_ => GrpcChannel.ForAddress(kitchenGrpcAddress));
-builder.Services.AddSingleton(serviceProvider =>
-    new KitchenEstimator.KitchenEstimatorClient(serviceProvider.GetRequiredService<GrpcChannel>()));
 
 var app = builder.Build();
 app.UseDefaultFiles();
@@ -59,13 +52,7 @@ app.MapGet("/menu/{id:int}", (int id) =>
         : Results.Ok(item);
 });
 
-app.MapPost("/orders", async (
-    CreateOrderRequest request,
-    AppDbContext db,
-    KitchenEstimator.KitchenEstimatorClient kitchenClient,
-    IConfiguration configuration,
-    ILogger<Program> logger,
-    CancellationToken cancellationToken) =>
+app.MapPost("/orders", async (CreateOrderRequest request, AppDbContext db, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.CustomerName))
     {
@@ -88,7 +75,7 @@ app.MapPost("/orders", async (
     }
 
     var details = new List<OrderDetail>();
-    var preparationItems = new List<(string Category, int Quantity)>();
+    var preparationItems = new List<OrderPreparationItem>();
     decimal total = 0;
     foreach (var requestedItem in request.Items)
     {
@@ -107,7 +94,7 @@ app.MapPost("/orders", async (
                 $"Khong tim thay mon an co ID {requestedItem.MenuItemId}."));
         }
 
-        preparationItems.Add((menuItem.Category, requestedItem.Quantity));
+        preparationItems.Add(new OrderPreparationItem(menuItem.Category, requestedItem.Quantity));
         var lineTotal = menuItem.Price * requestedItem.Quantity;
         total += lineTotal;
         details.Add(new OrderDetail
@@ -120,49 +107,12 @@ app.MapPost("/orders", async (
         });
     }
 
-    var grpcRequest = new EstimatePreparationRequest();
-    grpcRequest.Items.AddRange(preparationItems.Select(item => new RestaurantOrdering.Kitchen.Grpc.OrderLine
-    {
-        Category = item.Category,
-        Quantity = item.Quantity
-    }));
-
-    var deadlineSeconds = Math.Clamp(configuration.GetValue("KitchenGrpc:DeadlineSeconds", 2), 1, 60);
-    EstimatePreparationReply kitchenEstimate;
-    try
-    {
-        kitchenEstimate = await kitchenClient.EstimatePreparationAsync(
-            grpcRequest,
-            deadline: DateTime.UtcNow.AddSeconds(deadlineSeconds),
-            cancellationToken: cancellationToken);
-    }
-    catch (RpcException exception) when (exception.StatusCode == StatusCode.Cancelled && cancellationToken.IsCancellationRequested)
-    {
-        throw;
-    }
-    catch (RpcException exception)
-    {
-        logger.LogWarning(exception, "Kitchen gRPC estimate failed with status {StatusCode}.", exception.StatusCode);
-        var (statusCode, error) = exception.StatusCode switch
-        {
-            StatusCode.DeadlineExceeded => (StatusCodes.Status504GatewayTimeout,
-                new ApiError("KITCHEN_GRPC_DEADLINE_EXCEEDED", "Dich vu bep xu ly qua thoi gian cho phep.")),
-            StatusCode.InvalidArgument => (StatusCodes.Status400BadRequest,
-                new ApiError("KITCHEN_GRPC_INVALID_ARGUMENT", "Dich vu bep tu choi du lieu don hang.")),
-            StatusCode.Unavailable or StatusCode.Cancelled => (StatusCodes.Status503ServiceUnavailable,
-                new ApiError("KITCHEN_GRPC_UNAVAILABLE", "Dich vu bep tam thoi khong kha dung. Don hang chua duoc tao.")),
-            _ => (StatusCodes.Status502BadGateway,
-                new ApiError("KITCHEN_GRPC_FAILED", "Khong the nhan ket qua uoc tinh tu dich vu bep."))
-        };
-        return Results.Json(error, statusCode: statusCode);
-    }
-
     var createdAt = DateTime.UtcNow;
     var order = new OrderEntity
     {
         CustomerName = request.CustomerName.Trim(),
         TotalAmount = total,
-        Status = OrderStatuses.Pending,
+        Status = OrderStatuses.Processing,
         CreatedAt = createdAt,
         OrderDetails = details
     };
@@ -173,7 +123,8 @@ app.MapPost("/orders", async (
 
     var queuedMessage = new OrderCreatedMessage(
         order.Id,
-        new DateTimeOffset(DateTime.SpecifyKind(createdAt, DateTimeKind.Utc)));
+        new DateTimeOffset(DateTime.SpecifyKind(createdAt, DateTimeKind.Utc)),
+        preparationItems);
     db.OutboxMessages.Add(CreateOutboxMessage(
         "OrderApi",
         OrderEventNames.OrderCreated,
@@ -181,17 +132,10 @@ app.MapPost("/orders", async (
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
-    var response = ToOrderResponse(order);
-    return Results.Created($"/orders/{order.Id}", new OrderCreatedResponseDto(
-        response.Id,
-        response.CustomerName,
-        response.Items,
-        response.TotalAmount,
-        response.Status,
-        response.CreatedAt,
-        kitchenEstimate.EstimatedPreparationMinutes,
-        kitchenEstimate.KitchenNote,
-        kitchenEstimate.KitchenService));
+    return Results.Accepted($"/orders/{order.Id}", new OrderAcceptedResponseDto(
+        order.Id,
+        order.Status,
+        $"/orders/{order.Id}"));
 });
 
 app.MapGet("/orders", async (string? status, AppDbContext db) =>
@@ -262,7 +206,8 @@ static async Task<IResult> UpdateStatusAsync(int id, string? requestedStatus, Ap
     }
 
     var allowedTransition =
-        (order.Status == OrderStatuses.Pending && newStatus is OrderStatuses.Preparing or OrderStatuses.Cancelled) ||
+        (order.Status == OrderStatuses.Processing && newStatus is OrderStatuses.Preparing or OrderStatuses.Cancelled) ||
+        (order.Status == OrderStatuses.Pending && newStatus is OrderStatuses.Processing or OrderStatuses.Preparing or OrderStatuses.Cancelled) ||
         (order.Status == OrderStatuses.Preparing && newStatus is OrderStatuses.Ready or OrderStatuses.Cancelled);
 
     if (!allowedTransition)
@@ -331,7 +276,10 @@ static OrderResponseDto ToOrderResponse(OrderEntity order)
             detail.LineTotal)).ToList(),
         order.TotalAmount,
         order.Status,
-        new DateTimeOffset(DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc)));
+        new DateTimeOffset(DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc)),
+        order.EstimatedPreparationMinutes,
+        order.KitchenNote,
+        order.KitchenService);
 }
 
 static string ResolveDatabasePath(IConfiguration configuration, string contentRoot)

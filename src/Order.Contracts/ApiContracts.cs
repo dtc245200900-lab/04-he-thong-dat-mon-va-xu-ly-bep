@@ -2,12 +2,13 @@ namespace Order.Contracts;
 
 public static class OrderStatuses
 {
+    public const string Processing = "Processing";
     public const string Pending = "Pending";
     public const string Preparing = "Preparing";
     public const string Ready = "Ready";
     public const string Cancelled = "Cancelled";
 
-    public static readonly string[] All = [Pending, Preparing, Ready, Cancelled];
+    public static readonly string[] All = [Processing, Pending, Preparing, Ready, Cancelled];
 }
 
 public sealed record MenuItemDto(
@@ -30,24 +31,21 @@ public sealed record OrderDetailResponseDto(
     int Quantity,
     decimal LineTotal);
 
+public sealed record OrderAcceptedResponseDto(
+    int OrderId,
+    string Status,
+    string StatusUrl);
+
 public sealed record OrderResponseDto(
     int Id,
     string CustomerName,
     List<OrderDetailResponseDto> Items,
     decimal TotalAmount,
     string Status,
-    DateTimeOffset CreatedAt);
-
-public sealed record OrderCreatedResponseDto(
-    int Id,
-    string CustomerName,
-    List<OrderDetailResponseDto> Items,
-    decimal TotalAmount,
-    string Status,
     DateTimeOffset CreatedAt,
-    int EstimatedPreparationMinutes,
-    string KitchenNote,
-    string KitchenService);
+    int? EstimatedPreparationMinutes,
+    string? KitchenNote,
+    string? KitchenService);
 
 public sealed record OrderStatusResponseDto(
     int OrderId,
